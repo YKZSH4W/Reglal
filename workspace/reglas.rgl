@@ -1,0 +1,14 @@
+// Reglas personalizadas del proyecto
+regla no-alert {
+  en: javascript, typescript
+  severidad: info
+  patron: /\balert\s*\(/g
+  mensaje: "Evita alert(); interrumpe la experiencia del usuario."
+}
+
+regla no-pass {
+  en: python
+  severidad: info
+  patron: /^\s*pass\s*$/gm
+  mensaje: "Revisa si pass puede reemplazarse por una implementación real."
+}

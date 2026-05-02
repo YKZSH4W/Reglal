@@ -1,0 +1,60 @@
+{
+  "files": [
+    {
+      "id": "main.js",
+      "name": "main.js",
+      "language": "javascript",
+      "content": "let Hola = "
+    },
+    {
+      "id": "app.py",
+      "name": "app.py",
+      "language": "python",
+      "content": "from math import *\nglobal contador\n\ndef test(x):\n    print(\"debug\")\n    try:\n        return eval(x)\n    except:\n        return None\n"
+    },
+    {
+      "id": "Example.java",
+      "name": "Example.java",
+      "language": "java",
+      "content": "public class Example {\n    public String name;\n\n    public static void main(String[] args) {\n        System.out.println(\"debug\");\n        String a = \"hola\";\n        if (a == \"hola\") {\n            System.out.println(\"comparacion incorrecta\");\n        }\n        try {\n            int x = 1 / 0;\n        } catch (Exception e) {}\n    }\n}\n"
+    },
+    {
+      "id": "main.cpp",
+      "name": "main.cpp",
+      "language": "cpp",
+      "content": "#include <iostream>\nusing namespace std;\n\nint main() {\n    char name[20];\n    gets(name);\n    int* value = new int(5);\n    goto salida;\nsalida:\n    cout << name << endl;\n    delete value;\n    return 0;\n}\n"
+    },
+    {
+      "id": "app.ts",
+      "name": "app.ts",
+      "language": "typescript",
+      "content": "var items: any = [];\nfunction tmp(data: any) {\n  console.log(\"debug\");\n  if (data == null) {\n    eval(\"items.push(data)\");\n  }\n  return items;\n}\n"
+    },
+    {
+      "id": "reglas.rgl",
+      "name": "reglas.rgl",
+      "language": "reglal",
+      "content": "// Reglas personalizadas del proyecto\nregla no-alert {\n  en: javascript, typescript\n  severidad: info\n  patron: /\\balert\\s*\\(/g\n  mensaje: \"Evita alert(); interrumpe la experiencia del usuario.\"\n}\n\nregla no-pass {\n  en: python\n  severidad: info\n  patron: /^\\s*pass\\s*$/gm\n  mensaje: \"Revisa si pass puede reemplazarse por una implementación real.\"\n}\n"
+    },
+    {
+      "id": "main.py",
+      "name": "main.py",
+      "language": "python",
+      "content": ""
+    },
+    {
+      "id": "jhkhjhjk",
+      "name": "jhkhjhjk",
+      "language": "javascript",
+      "content": "function nuevaFuncion() {\n\treturn true;\n}\n"
+    }
+  ],
+  "settings": {
+    "max_line_length": 120,
+    "flag_generic_names": true,
+    "mode": "principiante",
+    "autoanalysis": true,
+    "severity_filter": "Todas",
+    "rule_filter": "Todas"
+  }
+}
