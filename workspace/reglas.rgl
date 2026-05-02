@@ -2,7 +2,8 @@
 regla no-alert {
   en: javascript, typescript
   severidad: info
-  patron: /\balert\s*\(/g
+  patron: /^[a-z][a-z0-9]*(_[a-z0-9]+)*$
+/g
   mensaje: "Evita alert(); interrumpe la experiencia del usuario."
 }
 
@@ -11,4 +12,11 @@ regla no-pass {
   severidad: info
   patron: /^\s*pass\s*$/gm
   mensaje: "Revisa si pass puede reemplazarse por una implementación real."
+}
+
+regla snake-case {
+	en: python
+	severidad: info
+	patron: /^(?![a-z][a-z0-9]*(?:_[a-z0-9]+)*)([^\s=]+)/g
+	mensaje: "Variables en python siguen la convension snake_case."
 }

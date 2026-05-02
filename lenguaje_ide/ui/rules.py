@@ -16,8 +16,10 @@ from ..reglal import (
     parse,
 )
 from .theme import (
+    CODE_FONT,
     CODE_FONT_SMALL,
     COLORS,
+    GUTTER_FONT,
     UI_BOLD,
     UI_BOLD_LARGE,
     UI_BOLD_SMALL,
@@ -115,8 +117,17 @@ class RulesDialog(tk.Toplevel):
             head, text="REGLAS EXISTENTES",
             bg=COLORS["panel_bg"], fg=COLORS["text_muted"], font=("Segoe UI", 9, "bold"),
         ).pack(side="left", pady=(0, 4))
+
+        # Cluster de "Nueva regla" — modo asistido (formulario) o desde código (DSL).
+        new_btns = tk.Frame(head, bg=COLORS["panel_bg"])
+        new_btns.pack(side="right")
         HoverButton(
-            head, "+ Nueva regla", command=self.new_rule,
+            new_btns, "📝 Código", command=self.new_rule_from_code,
+            bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
+            fg=COLORS["text"], font=UI_BOLD_SMALL, padx=8, pady=2,
+        ).pack(side="right", padx=(4, 0))
+        HoverButton(
+            new_btns, "+ Asistida", command=self.new_rule_assisted,
             bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
             fg=COLORS["accent"], font=UI_BOLD_SMALL, padx=8, pady=2,
         ).pack(side="right")
@@ -283,16 +294,76 @@ class RulesDialog(tk.Toplevel):
         self.render_rule_list()
         self.set_status(f"Editando regla “{rule.name}”.")
 
-    def new_rule(self):
+    def new_rule_assisted(self):
+        """Crea una regla en blanco editable mediante el formulario asistido."""
         blank = RuleDefinition(
-            name="nueva-regla", languages=["javascript"], severity="warning",
+            name=self._unique_default_name(), languages=["javascript"], severity="warning",
             pattern="TODO", flags="g", message="Describe la observación.",
         )
         self.rules.append(blank)
         self.selected_index = len(self.rules) - 1
         self.render_rule_list()
         self.select_rule(self.selected_index)
-        self.set_status("Regla nueva agregada. Ajusta los campos y aplica los cambios.")
+        self.set_status("Regla nueva agregada (modo asistido). Ajusta los campos y aplica.")
+
+    # Alias retro-compatible.
+    new_rule = new_rule_assisted
+
+    def new_rule_from_code(self):
+        """Abre un editor tipo archivo donde el usuario escribe la(s) regla(s) en DSL."""
+        CodeRuleDialog(self, on_save=self._accept_rules_from_code)
+
+    def _unique_default_name(self) -> str:
+        """Genera 'nueva-regla', 'nueva-regla-2', ... evitando colisiones."""
+        existing = {rule.name for rule in self.rules}
+        if "nueva-regla" not in existing:
+            return "nueva-regla"
+        index = 2
+        while f"nueva-regla-{index}" in existing:
+            index += 1
+        return f"nueva-regla-{index}"
+
+    def _accept_rules_from_code(self, new_rules: list[RuleDefinition]) -> tuple[int, int]:
+        """Inserta o reemplaza las reglas provenientes del editor de código.
+
+        Retorna ``(agregadas, reemplazadas)``. Si la persistencia inmediata falla
+        por otra causa, las reglas igualmente quedan en memoria para que el
+        usuario pueda corregir y volver a guardar desde el diálogo principal.
+        """
+        added = 0
+        replaced = 0
+        for rule in new_rules:
+            existing_index = next(
+                (i for i, r in enumerate(self.rules) if r.name == rule.name), None,
+            )
+            if existing_index is None:
+                self.rules.append(rule)
+                added += 1
+            else:
+                self.rules[existing_index] = rule
+                replaced += 1
+
+        # Selecciona la última regla insertada para feedback visual.
+        if new_rules:
+            target_name = new_rules[-1].name
+            self.selected_index = next(
+                (i for i, r in enumerate(self.rules) if r.name == target_name), None,
+            )
+        self.render_rule_list()
+        if self.selected_index is not None:
+            self.select_rule(self.selected_index)
+
+        # Persistencia inmediata para cumplir "funcionar al momento".
+        ok = self._persist()
+        if ok:
+            parts = []
+            if added:
+                parts.append(f"{added} agregada{'s' if added != 1 else ''}")
+            if replaced:
+                parts.append(f"{replaced} reemplazada{'s' if replaced != 1 else ''}")
+            summary = " · ".join(parts) if parts else "sin cambios"
+            self.set_status(f"Regla(s) desde código aplicada(s): {summary}.")
+        return added, replaced
 
     def clear_form(self):
         self.selected_index = None
@@ -332,13 +403,22 @@ class RulesDialog(tk.Toplevel):
         self.set_status("Regla eliminada.")
 
     def save_and_close(self):
+        # Si hay cambios pendientes en el formulario asistido, intentar aplicarlos.
         if self.selected_index is not None:
             rule, error = self._build_rule_from_form()
             if error is not None:
                 self.set_status(error, error=True)
                 return
             self.rules[self.selected_index] = rule
+        if self._persist():
+            self.destroy()
 
+    def _persist(self) -> bool:
+        """Serializa, valida y persiste todas las reglas vía ``on_save``.
+
+        Retorna ``True`` si el guardado pasó la validación (y por tanto la UI
+        del editor recibió el nuevo texto), ``False`` si hubo error.
+        """
         text = format_rules(self.rules)
         validation = compile_rules(text)
         if validation.errors:
@@ -347,9 +427,9 @@ class RulesDialog(tk.Toplevel):
                 f"No se guardó: error generado al serializar (L{first.line}): {first.message}",
                 error=True,
             )
-            return
+            return False
         self.on_save(text)
-        self.destroy()
+        return True
 
     # ---- validación ------------------------------------------------------------
 
@@ -396,3 +476,306 @@ class RulesDialog(tk.Toplevel):
             text=text,
             fg=COLORS["error"] if error else COLORS["text_muted"],
         )
+
+
+# ============================================================================
+# CodeRuleDialog — editor "tipo archivo" para definir reglas en DSL ReglaL
+# ============================================================================
+
+_RULE_TEMPLATE = """regla mi-regla {
+  en: javascript
+  severidad: warning
+  patron: /TODO/g
+  mensaje: "Revisa este TODO antes de cerrar el archivo."
+}
+"""
+
+
+class CodeRuleDialog(tk.Toplevel):
+    """Editor de código para escribir reglas ReglaL desde cero.
+
+    Acepta una o varias reglas en sintaxis DSL. Valida en vivo (debounced)
+    mientras el usuario escribe, y al guardar entrega la lista de reglas
+    parseadas al diálogo padre, que las aplica de inmediato.
+    """
+
+    _DEBOUNCE_MS = 250
+
+    def __init__(
+        self,
+        parent: RulesDialog,
+        on_save: Callable[[list[RuleDefinition]], tuple[int, int]],
+    ):
+        super().__init__(parent)
+        self.parent_dialog = parent
+        self.on_save = on_save
+        self.title("Nueva regla — editor de código (ReglaL)")
+        self.configure(bg=COLORS["panel_bg"])
+        self.geometry("760x560")
+        self.minsize(600, 440)
+        self.transient(parent)
+        self.grab_set()
+
+        self._validate_after_id: str | None = None
+        self._last_valid_rules: list[RuleDefinition] = []
+        self._is_valid = False
+
+        self._build()
+        self._insert_template_text(_RULE_TEMPLATE)
+        # Foco al editor para que el usuario pueda escribir de inmediato.
+        self.after(50, lambda: (self.code_editor.focus_set(),
+                                self.code_editor.mark_set("insert", "1.0")))
+
+    # ---- construcción ----------------------------------------------------------
+
+    def _build(self):
+        outer = tk.Frame(self, bg=COLORS["panel_bg"], padx=18, pady=16)
+        outer.pack(fill="both", expand=True)
+
+        # Encabezado.
+        tk.Label(
+            outer, text="📝  Nueva regla desde código",
+            bg=COLORS["panel_bg"], fg=COLORS["text_strong"], font=UI_BOLD_LARGE,
+        ).pack(anchor="w")
+        tk.Label(
+            outer,
+            text="Escribe una o varias reglas en sintaxis ReglaL. Se validan en tiempo real y se aplican al guardar.",
+            bg=COLORS["panel_bg"], fg=COLORS["text_muted"], font=UI_SMALL,
+            wraplength=700, justify="left",
+        ).pack(anchor="w", pady=(4, 12))
+
+        # Toolbar (plantilla + indicador rápido).
+        toolbar = tk.Frame(outer, bg=COLORS["panel_bg"])
+        toolbar.pack(fill="x")
+        HoverButton(
+            toolbar, "📄 Insertar plantilla",
+            command=lambda: self._insert_template_text(_RULE_TEMPLATE, replace=True),
+            bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
+            fg=COLORS["text"], font=UI_SMALL, padx=10, pady=4,
+        ).pack(side="left")
+        HoverButton(
+            toolbar, "🧹 Vaciar editor",
+            command=self._clear_editor,
+            bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
+            fg=COLORS["text_muted"], font=UI_SMALL, padx=10, pady=4,
+        ).pack(side="left", padx=(6, 0))
+        self.headline_label = tk.Label(
+            toolbar, text="✓ Sintaxis válida",
+            bg=COLORS["panel_bg"], fg=COLORS["ok"], font=UI_BOLD_SMALL,
+        )
+        self.headline_label.pack(side="right")
+
+        # Editor con gutter de números de línea.
+        editor_holder = tk.Frame(
+            outer, bg=COLORS["editor_bg"], bd=0,
+            highlightthickness=1, highlightbackground=COLORS["border"],
+        )
+        editor_holder.pack(fill="both", expand=True, pady=(10, 8))
+        editor_holder.grid_rowconfigure(0, weight=1)
+        editor_holder.grid_columnconfigure(1, weight=1)
+
+        self.line_numbers = tk.Text(
+            editor_holder, width=4, bg=COLORS["editor_bg"], fg=COLORS["text_dim"],
+            font=GUTTER_FONT, padx=8, pady=10, state="disabled", bd=0,
+            highlightthickness=0, takefocus=0, wrap="none",
+        )
+        self.line_numbers.grid(row=0, column=0, sticky="ns")
+        self.line_numbers.tag_configure("error", foreground=COLORS["error"])
+
+        self.code_editor = tk.Text(
+            editor_holder, bg=COLORS["editor_bg"], fg=COLORS["text"],
+            insertbackground=COLORS["text_strong"], font=CODE_FONT,
+            padx=12, pady=10, bd=0, highlightthickness=0, undo=True, wrap="none",
+            tabs=(28,),
+            selectbackground="#264f78", selectforeground=COLORS["text_strong"],
+        )
+        self.code_editor.grid(row=0, column=1, sticky="nsew")
+
+        scroll = tk.Scrollbar(editor_holder, orient="vertical", command=self._on_scroll)
+        scroll.grid(row=0, column=2, sticky="ns")
+        self.code_editor.configure(yscrollcommand=self._on_editor_yscroll)
+        self._editor_scroll = scroll
+
+        self.code_editor.bind("<<Modified>>", self._on_text_changed)
+        self.code_editor.bind("<KeyRelease>", lambda _e: self._sync_line_numbers())
+        self.code_editor.bind("<Tab>", self._on_tab)
+
+        # Panel de estado (errores o resumen).
+        self.status_pane = tk.Frame(
+            outer, bg=COLORS["editor_bg"], bd=0,
+            highlightthickness=1, highlightbackground=COLORS["border"],
+        )
+        self.status_pane.pack(fill="x")
+        self.status_text = tk.Label(
+            self.status_pane, text="", bg=COLORS["editor_bg"], fg=COLORS["text"],
+            font=UI_SMALL, anchor="w", justify="left", padx=12, pady=8,
+            wraplength=700,
+        )
+        self.status_text.pack(fill="x")
+
+        # Acciones.
+        actions = tk.Frame(outer, bg=COLORS["panel_bg"])
+        actions.pack(fill="x", pady=(12, 0))
+        HoverButton(
+            actions, "Cancelar", command=self.destroy,
+            bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
+            fg=COLORS["text"], font=UI_BOLD, padx=14, pady=8,
+        ).pack(side="right", padx=(6, 0))
+        self.save_button = PrimaryButton(
+            actions, "Guardar y aplicar", command=self._save, padx=14, pady=8,
+        )
+        self.save_button.pack(side="right")
+
+    # ---- contenido -------------------------------------------------------------
+
+    def _insert_template_text(self, text: str, replace: bool = False):
+        if replace:
+            self.code_editor.delete("1.0", "end")
+        self.code_editor.insert("end", text)
+        self.code_editor.edit_modified(True)
+        self._sync_line_numbers()
+
+    def _clear_editor(self):
+        self.code_editor.delete("1.0", "end")
+        self.code_editor.edit_modified(True)
+        self._sync_line_numbers()
+
+    def _on_tab(self, _event):
+        # Insertar 2 espacios (estilo del archivo reglas.rgl) en lugar de un tab.
+        self.code_editor.insert("insert", "  ")
+        return "break"
+
+    def _on_text_changed(self, _event=None):
+        if not self.code_editor.edit_modified():
+            return
+        self.code_editor.edit_modified(False)
+        self._sync_line_numbers()
+        # Debounce de la validación para no parsear en cada tecla.
+        if self._validate_after_id is not None:
+            try:
+                self.after_cancel(self._validate_after_id)
+            except tk.TclError:
+                pass
+        self._validate_after_id = self.after(self._DEBOUNCE_MS, self._validate_now)
+
+    # ---- gutter ----------------------------------------------------------------
+
+    def _sync_line_numbers(self):
+        content = self.code_editor.get("1.0", "end-1c")
+        line_count = max(1, len(content.splitlines()) or 1)
+        text = "\n".join(str(i) for i in range(1, line_count + 1))
+        self.line_numbers.configure(state="normal")
+        self.line_numbers.delete("1.0", "end")
+        self.line_numbers.insert("1.0", text)
+        self.line_numbers.configure(state="disabled")
+        self.line_numbers.yview_moveto(self.code_editor.yview()[0])
+
+    def _on_scroll(self, *args):
+        self.code_editor.yview(*args)
+        self.line_numbers.yview(*args)
+
+    def _on_editor_yscroll(self, *args):
+        self._editor_scroll.set(*args)
+        self.line_numbers.yview_moveto(args[0])
+
+    # ---- validación ------------------------------------------------------------
+
+    def _validate_now(self):
+        self._validate_after_id = None
+        text = self.code_editor.get("1.0", "end-1c").strip()
+
+        # Limpiar marcas de error previas en el gutter.
+        self.line_numbers.configure(state="normal")
+        self.line_numbers.tag_remove("error", "1.0", "end")
+        self.line_numbers.configure(state="disabled")
+
+        if not text:
+            self._set_invalid("Escribe una regla para empezar.", muted=True)
+            return
+
+        result = parse(text)
+        if result.errors:
+            err = result.errors[0]
+            extra = (
+                f" (+{len(result.errors) - 1} más)" if len(result.errors) > 1 else ""
+            )
+            self._mark_error_lines([e.line for e in result.errors])
+            self._set_invalid(f"⊗ Línea {err.line}, col {err.column}: {err.message}{extra}")
+            return
+
+        if not result.rules:
+            self._set_invalid("No se detectó ninguna regla. Cada bloque debe iniciar con la palabra clave 'regla'.")
+            return
+
+        # Confirmar que las reglas también compilan (regex válidos, etc.).
+        compiled = compile_rules(text)
+        if compiled.errors:
+            err = compiled.errors[0]
+            self._mark_error_lines([e.line for e in compiled.errors])
+            self._set_invalid(f"⊗ Línea {err.line}: {err.message}")
+            return
+
+        # Validación pasada.
+        self._last_valid_rules = list(compiled.rules)
+        self._is_valid = True
+        names = ", ".join(rule.name for rule in compiled.rules)
+        count = len(compiled.rules)
+        self.headline_label.configure(text="✓ Sintaxis válida", fg=COLORS["ok"])
+        self.status_text.configure(
+            text=f"{count} regla{'s' if count != 1 else ''} detectada{'s' if count != 1 else ''}: {names}",
+            fg=COLORS["text"],
+        )
+
+    def _set_invalid(self, message: str, muted: bool = False):
+        self._is_valid = False
+        self._last_valid_rules = []
+        color = COLORS["text_muted"] if muted else COLORS["error"]
+        self.headline_label.configure(
+            text="… Sin reglas" if muted else "⊗ Sintaxis inválida",
+            fg=color,
+        )
+        self.status_text.configure(text=message, fg=color)
+
+    def _mark_error_lines(self, lines: list[int]):
+        self.line_numbers.configure(state="normal")
+        for line in lines:
+            try:
+                self.line_numbers.tag_add("error", f"{line}.0", f"{line}.end")
+            except tk.TclError:
+                pass
+        self.line_numbers.configure(state="disabled")
+
+    # ---- guardar ---------------------------------------------------------------
+
+    def _save(self):
+        # Forzar validación inmediata por si el usuario presiona antes del debounce.
+        if self._validate_after_id is not None:
+            try:
+                self.after_cancel(self._validate_after_id)
+            except tk.TclError:
+                pass
+            self._validate_after_id = None
+        self._validate_now()
+
+        if not self._is_valid or not self._last_valid_rules:
+            # _validate_now ya pintó el mensaje de error en el panel de estado.
+            return
+
+        # Detectar choques de nombre con reglas que ya existen en el padre.
+        existing = {rule.name for rule in self.parent_dialog.rules}
+        clashes = [rule.name for rule in self._last_valid_rules if rule.name in existing]
+        if clashes:
+            ok = messagebox.askyesno(
+                "Reemplazar regla existente",
+                "Las siguientes reglas ya existen y serán reemplazadas:\n\n  · "
+                + "\n  · ".join(clashes)
+                + "\n\n¿Continuar?",
+                parent=self,
+            )
+            if not ok:
+                return
+
+        added, replaced = self.on_save(self._last_valid_rules)
+        # El padre (RulesDialog) ya muestra el resumen; solo cerramos.
+        self.destroy()
+
