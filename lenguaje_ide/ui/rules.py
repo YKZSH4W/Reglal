@@ -43,8 +43,11 @@ class RulesDialog(tk.Toplevel):
         self.on_save = on_save
         self.title("Editor de reglas (ReglaL)")
         self.configure(bg=COLORS["panel_bg"])
-        self.geometry("1000x660")
-        self.minsize(880, 560)
+        self.geometry("1040x780")
+        # El formulario asistido (panel derecho) necesita ~630 px de alto para
+        # mostrar todos los campos + botones "Aplicar/Eliminar regla". Súmale
+        # encabezado (~70), barra inferior (~50) y padding (~30) → 780 mínimo.
+        self.minsize(900, 760)
         self.transient(parent.winfo_toplevel())
         self.grab_set()
 
@@ -82,17 +85,12 @@ class RulesDialog(tk.Toplevel):
             bg=COLORS["panel_bg"], fg=COLORS["text_muted"], font=UI_SMALL,
         ).pack(anchor="w", pady=(4, 16))
 
-        body = tk.Frame(outer, bg=COLORS["panel_bg"])
-        body.pack(fill="both", expand=True)
-        body.grid_rowconfigure(0, weight=1)
-        body.grid_columnconfigure(0, weight=1, minsize=300)
-        body.grid_columnconfigure(1, weight=2, minsize=440)
-
-        self._build_rule_list(body)
-        self._build_form(body)
-
+        # IMPORTANTE: la barra inferior se empaqueta ANTES que body con
+        # side="bottom" para que Tk le reserve su slab antes que al área
+        # expandible. Si no, al reducir la ventana al mínimo, los botones
+        # quedaban fuera del viewport.
         bottom = tk.Frame(outer, bg=COLORS["panel_bg"])
-        bottom.pack(fill="x", pady=(14, 0))
+        bottom.pack(side="bottom", fill="x", pady=(14, 0))
         self.status_label = tk.Label(
             bottom, text="Listo.", bg=COLORS["panel_bg"], fg=COLORS["text_muted"],
             font=UI_TINY, anchor="w", justify="left",
@@ -106,6 +104,15 @@ class RulesDialog(tk.Toplevel):
         PrimaryButton(
             bottom, "Guardar y cerrar", command=self.save_and_close, padx=14, pady=8,
         ).pack(side="right")
+
+        body = tk.Frame(outer, bg=COLORS["panel_bg"])
+        body.pack(fill="both", expand=True)
+        body.grid_rowconfigure(0, weight=1)
+        body.grid_columnconfigure(0, weight=1, minsize=300)
+        body.grid_columnconfigure(1, weight=2, minsize=440)
+
+        self._build_rule_list(body)
+        self._build_form(body)
 
     def _build_rule_list(self, master):
         column = tk.Frame(master, bg=COLORS["panel_bg"])
@@ -511,8 +518,9 @@ class CodeRuleDialog(tk.Toplevel):
         self.on_save = on_save
         self.title("Nueva regla — editor de código (ReglaL)")
         self.configure(bg=COLORS["panel_bg"])
-        self.geometry("760x560")
-        self.minsize(600, 440)
+        self.geometry("820x620")
+        # Aumentado: 440 px era insuficiente; los botones quedaban cortados.
+        self.minsize(660, 560)
         self.transient(parent)
         self.grab_set()
 
@@ -544,6 +552,36 @@ class CodeRuleDialog(tk.Toplevel):
             wraplength=700, justify="left",
         ).pack(anchor="w", pady=(4, 12))
 
+        # ── Acciones y panel de estado: se empaquetan PRIMERO con side="bottom"
+        #    para que Tk les reserve su slab antes que al editor expandible. Si
+        #    no, al reducir la ventana al mínimo los botones quedan cortados.
+
+        # Acciones (al fondo).
+        actions = tk.Frame(outer, bg=COLORS["panel_bg"])
+        actions.pack(side="bottom", fill="x", pady=(12, 0))
+        HoverButton(
+            actions, "Cancelar", command=self.destroy,
+            bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
+            fg=COLORS["text"], font=UI_BOLD, padx=14, pady=8,
+        ).pack(side="right", padx=(6, 0))
+        self.save_button = PrimaryButton(
+            actions, "Guardar y aplicar", command=self._save, padx=14, pady=8,
+        )
+        self.save_button.pack(side="right")
+
+        # Panel de estado (justo encima de las acciones).
+        self.status_pane = tk.Frame(
+            outer, bg=COLORS["editor_bg"], bd=0,
+            highlightthickness=1, highlightbackground=COLORS["border"],
+        )
+        self.status_pane.pack(side="bottom", fill="x")
+        self.status_text = tk.Label(
+            self.status_pane, text="", bg=COLORS["editor_bg"], fg=COLORS["text"],
+            font=UI_SMALL, anchor="w", justify="left", padx=12, pady=8,
+            wraplength=700,
+        )
+        self.status_text.pack(fill="x")
+
         # Toolbar (plantilla + indicador rápido).
         toolbar = tk.Frame(outer, bg=COLORS["panel_bg"])
         toolbar.pack(fill="x")
@@ -565,7 +603,7 @@ class CodeRuleDialog(tk.Toplevel):
         )
         self.headline_label.pack(side="right")
 
-        # Editor con gutter de números de línea.
+        # Editor con gutter de números de línea (toma el espacio restante).
         editor_holder = tk.Frame(
             outer, bg=COLORS["editor_bg"], bd=0,
             highlightthickness=1, highlightbackground=COLORS["border"],
@@ -599,32 +637,6 @@ class CodeRuleDialog(tk.Toplevel):
         self.code_editor.bind("<<Modified>>", self._on_text_changed)
         self.code_editor.bind("<KeyRelease>", lambda _e: self._sync_line_numbers())
         self.code_editor.bind("<Tab>", self._on_tab)
-
-        # Panel de estado (errores o resumen).
-        self.status_pane = tk.Frame(
-            outer, bg=COLORS["editor_bg"], bd=0,
-            highlightthickness=1, highlightbackground=COLORS["border"],
-        )
-        self.status_pane.pack(fill="x")
-        self.status_text = tk.Label(
-            self.status_pane, text="", bg=COLORS["editor_bg"], fg=COLORS["text"],
-            font=UI_SMALL, anchor="w", justify="left", padx=12, pady=8,
-            wraplength=700,
-        )
-        self.status_text.pack(fill="x")
-
-        # Acciones.
-        actions = tk.Frame(outer, bg=COLORS["panel_bg"])
-        actions.pack(fill="x", pady=(12, 0))
-        HoverButton(
-            actions, "Cancelar", command=self.destroy,
-            bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
-            fg=COLORS["text"], font=UI_BOLD, padx=14, pady=8,
-        ).pack(side="right", padx=(6, 0))
-        self.save_button = PrimaryButton(
-            actions, "Guardar y aplicar", command=self._save, padx=14, pady=8,
-        )
-        self.save_button.pack(side="right")
 
     # ---- contenido -------------------------------------------------------------
 

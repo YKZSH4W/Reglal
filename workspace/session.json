@@ -4,7 +4,7 @@
       "id": "main.js",
       "name": "main.js",
       "language": "javascript",
-      "content": "// TODO: revisar nombres y seguridad\nvar total = 0;\nfunction foo(usuario) {\n    console.log(\"debug\");\n    if (usuario == null) {\n        eval(\"total = total + 1\");\n    }\n    return total;\n}\n"
+      "content": "// TODO: revisar nombres y seguridad\nvar total = 0;\nfunction foo(usuario) {\n  console.log(\"debug\");\n  if (usuario == null) {\n    eval(\"total = total + 1\");\n  }\n  return total;\n}\n"
     },
     {
       "id": "app.py",
@@ -28,19 +28,13 @@
       "id": "app.ts",
       "name": "app.ts",
       "language": "typescript",
-      "content": "var items: any = [];\nfunction tmp(data: any) {\n  console.log(\"debug\");\n  if (data == null) {\n    eval(\"items.push(data)\");\n  }\n  return items;\n}\n"
+      "content": "var items: any = [];\nfunction tmp(data: any) {\n    console.log(\"debug\");\n    if (data == null) {\n    eval(\"items.push(data)\");\n    }\n    return items;\n}\n"
     },
     {
       "id": "reglas.rgl",
       "name": "reglas.rgl",
       "language": "reglal",
-      "content": "regla snake_case {\n  en: python\n  patron: /^(?![a-z][a-z0-9]*(?:_[a-z0-9]+)*)([^\\s=]+)(?=\\s*=)/g\n  severidad: info\n  mensaje: \"Las variables en python deben ir en snake_case!\"\n}"
-    },
-    {
-      "id": "main.py",
-      "name": "main.py",
-      "language": "python",
-      "content": "hola_mundo = 5"
+      "content": "// Reglas personalizadas del proyecto\nregla no-alert {\n  en: javascript, typescript\n  severidad: info\n  patron: /\\balert\\s*\\(/g\n  mensaje: \"Evita alert(); interrumpe la experiencia del usuario.\"\n}\n\nregla no-pass {\n  en: python\n  severidad: info\n  patron: /^\\s*pass\\s*$/gm\n  mensaje: \"Revisa si pass puede reemplazarse por una implementación real.\"\n}\n"
     }
   ],
   "settings": {

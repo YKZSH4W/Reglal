@@ -144,6 +144,9 @@ class ReportDialog(tk.Toplevel):
         self.title("Reporte final del proyecto")
         self.configure(bg=COLORS["panel_bg"])
         self.geometry("960x680")
+        # Antes no se imponía minsize: el usuario podía encoger la ventana hasta
+        # ocultar los botones de acción del fondo.
+        self.minsize(720, 520)
         self.transient(parent.winfo_toplevel())
         self.grab_set()
         self.build()
@@ -161,6 +164,21 @@ class ReportDialog(tk.Toplevel):
             bg=COLORS["panel_bg"], fg=COLORS["text_muted"], font=UI_SMALL,
         ).pack(anchor="w", pady=(4, 18))
 
+        # IMPORTANTE: las acciones se empaquetan PRIMERO con side="bottom"
+        # para reservarles su slab antes que al text_box expandible. Si no,
+        # al reducir la ventana al mínimo, los botones quedaban fuera.
+        actions = tk.Frame(outer, bg=COLORS["panel_bg"])
+        actions.pack(side="bottom", fill="x", pady=(12, 0))
+        HoverButton(
+            actions, "Cerrar", command=self.destroy,
+            bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
+            fg=COLORS["text"], font=UI_BOLD, padx=14, pady=8,
+        ).pack(side="right", padx=(6, 0))
+        PrimaryButton(
+            actions, "Exportar TXT", command=self.export, padx=14, pady=8,
+        ).pack(side="right")
+
+        # Resumen por severidad (debajo del header).
         summary = tk.Frame(outer, bg=COLORS["panel_bg"])
         summary.pack(fill="x")
         for title, key, color in [
@@ -180,25 +198,15 @@ class ReportDialog(tk.Toplevel):
                      bg=COLORS["editor_bg"], fg=color, font=("Segoe UI", 22, "bold"),
                      ).pack(anchor="w", padx=14, pady=(2, 12))
 
+        # Cuerpo principal con el texto del reporte (toma el espacio restante).
         text_box = tk.Text(
             outer, bg=COLORS["editor_bg"], fg=COLORS["text"], font=CODE_FONT_SMALL,
             wrap="word", padx=16, pady=14, bd=0, highlightthickness=1,
             highlightbackground=COLORS["border"], insertbackground=COLORS["text_strong"],
         )
-        text_box.pack(fill="both", expand=True, pady=18)
+        text_box.pack(fill="both", expand=True, pady=(18, 0))
         text_box.insert("1.0", self.render_report_text())
         text_box.configure(state="disabled")
-
-        actions = tk.Frame(outer, bg=COLORS["panel_bg"])
-        actions.pack(fill="x")
-        HoverButton(
-            actions, "Cerrar", command=self.destroy,
-            bg=COLORS["panel_bg"], hover_bg=COLORS["hover_bg"],
-            fg=COLORS["text"], font=UI_BOLD, padx=14, pady=8,
-        ).pack(side="right", padx=(6, 0))
-        PrimaryButton(
-            actions, "Exportar TXT", command=self.export, padx=14, pady=8,
-        ).pack(side="right")
 
     def render_report_text(self) -> str:
         lines: list[str] = []

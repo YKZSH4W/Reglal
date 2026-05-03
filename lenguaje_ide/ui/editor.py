@@ -284,6 +284,10 @@ class EditorPage(tk.Frame):
             editor_holder, width=5, bg=COLORS["editor_bg"], fg=COLORS["text_dim"],
             font=GUTTER_FONT, padx=10, pady=14, state="disabled", bd=0,
             highlightthickness=0, takefocus=0, wrap="none",
+            # spacing1/spacing3 deben coincidir con los del code_editor de abajo;
+            # de lo contrario cada línea del gutter mide 2 px menos y los números
+            # se desfasan respecto al código tras hacer scroll.
+            spacing1=1, spacing3=1,
         )
         self.line_numbers.grid(row=0, column=0, sticky="ns")
         self.line_numbers.tag_configure("current", foreground=COLORS["text_strong"])

@@ -83,7 +83,11 @@ UI_BOLD_LARGE = (FONT_FAMILY_UI, 14, "bold")
 
 CODE_FONT = (FONT_FAMILY_MONO, 12)
 CODE_FONT_SMALL = (FONT_FAMILY_MONO, 11)
-GUTTER_FONT = (FONT_FAMILY_MONO, 11)
+# IMPORTANTE: el gutter de números de línea DEBE usar la misma fuente que el
+# editor de código. Tk renderiza cada widget Text con su propia altura de línea
+# (derivada de la fuente), así que si el gutter usa una fuente más pequeña, el
+# scroll se desincroniza progresivamente con el editor de código.
+GUTTER_FONT = CODE_FONT
 ICON_FONT = (FONT_FAMILY_UI, 18)
 ICON_FONT_SMALL = (FONT_FAMILY_UI, 14)
 

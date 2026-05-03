@@ -1,6 +1,14 @@
-regla snake_case {
-  en: python
-  patron: /^(?![a-z][a-z0-9]*(?:_[a-z0-9]+)*)([^\s=]+)(?=\s*=)/g
+// Reglas personalizadas del proyecto
+regla no-alert {
+  en: javascript, typescript
   severidad: info
-  mensaje: "Las variables en python deben ir en snake_case!"
+  patron: /\balert\s*\(/g
+  mensaje: "Evita alert(); interrumpe la experiencia del usuario."
+}
+
+regla no-pass {
+  en: python
+  severidad: info
+  patron: /^\s*pass\s*$/gm
+  mensaje: "Revisa si pass puede reemplazarse por una implementación real."
 }
