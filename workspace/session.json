@@ -4,13 +4,13 @@
       "id": "main.js",
       "name": "main.js",
       "language": "javascript",
-      "content": "// TODO\nvar total = 0;\nfunction foo(usuario) {\n  console.log(\"debug\");\n  if (usuario == null) {\n    eval(\"total = total + 1\");\n  }\n  return total;\n}\n"
+      "content": "// TODO: revisar nombres y seguridad\nvar total = 0;\nfunction foo(usuario) {\n    console.log(\"debug\");\n    if (usuario == null) {\n        eval(\"total = total + 1\");\n    }\n    return total;\n}\n"
     },
     {
       "id": "app.py",
       "name": "app.py",
       "language": "python",
-      "content": "123Hola"
+      "content": "from math import *\nglobal contador\n\ndef test(x):\n    print(\"debug\")\n    try:\n        return eval(x)\n    except:\n        return None\n"
     },
     {
       "id": "Example.java",
@@ -34,19 +34,13 @@
       "id": "reglas.rgl",
       "name": "reglas.rgl",
       "language": "reglal",
-      "content": "// Reglas personalizadas del proyecto\nregla no-alert {\n  en: javascript, typescript\n  severidad: info\n  patron: /^[a-z][a-z0-9]*(_[a-z0-9]+)*$\n/g\n  mensaje: \"Evita alert(); interrumpe la experiencia del usuario.\"\n}\n\nregla no-pass {\n  en: python\n  severidad: info\n  patron: /^\\s*pass\\s*$/gm\n  mensaje: \"Revisa si pass puede reemplazarse por una implementación real.\"\n}\n\nregla snake-case {\n\ten: python\n\tseveridad: info\n\tpatron: /^(?![a-z][a-z0-9]*(?:_[a-z0-9]+)*)([^\\s=]+)/g\n\tmensaje: \"Variables en python siguen la convension snake_case.\"\n}"
+      "content": "regla snake_case {\n  en: python\n  patron: /^(?![a-z][a-z0-9]*(?:_[a-z0-9]+)*)([^\\s=]+)(?=\\s*=)/g\n  severidad: info\n  mensaje: \"Las variables en python deben ir en snake_case!\"\n}"
     },
     {
-      "id": "test.py",
-      "name": "test.py",
+      "id": "main.py",
+      "name": "main.py",
       "language": "python",
-      "content": "Hola_mundo = 5\n\n# Funcion de saludo\ndef saludar():\n\tprint(\"Hola Mundo!\")\n"
-    },
-    {
-      "id": "hola.py",
-      "name": "hola.py",
-      "language": "python",
-      "content": "def hablar():\n\t"
+      "content": "hola_mundo = 5"
     }
   ],
   "settings": {

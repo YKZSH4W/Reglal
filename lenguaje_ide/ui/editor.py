@@ -19,6 +19,7 @@ from ..storage import (
     starter_for_language,
 )
 from .dialogs import ReportDialog, SettingsDialog
+from .live_rules import LiveRulesPanel
 from .theme import (
     CODE_FONT,
     COLORS,
@@ -48,6 +49,7 @@ ICON_FILES = "📁"
 ICON_SEARCH = "🔎"
 ICON_PROBLEMS = "⚠"
 ICON_RULES = "📐"
+ICON_LIVE_RULES = "📝"
 ICON_SETTINGS = "⚙"
 ICON_HOME = "⌂"
 ICON_RUN = "▶"
@@ -79,6 +81,7 @@ class EditorPage(tk.Frame):
         # Estado de UI
         self._sidebar_view = "files"   # "files" | "problems" — qué muestra la sidebar
         self._sidebar_visible = True
+        self._live_rules_visible = True   # panel inferior de reglas en vivo
         self._activity_buttons: dict[str, IconButton] = {}
         self._tab_widgets: dict[str, EditorTab] = {}
         self._file_row_widgets: dict[str, tk.Widget] = {}
@@ -104,6 +107,8 @@ class EditorPage(tk.Frame):
         self.refresh_open_tabs()
         self.render_file_list()
         self.open_file(self.controller.current_file_id)
+        # Carga inicial del panel inferior con el reglas.rgl actual.
+        self._refresh_live_rules_panel()
 
     # ----------------------------------------------------------------------------
     # Title bar (header superior)
@@ -176,6 +181,11 @@ class EditorPage(tk.Frame):
             btn.pack(side="top")
             self._activity_buttons[view] = btn
 
+        # Toggle del panel inferior de reglas en vivo.
+        live_btn = IconButton(bar, ICON_LIVE_RULES, command=self.toggle_live_rules)
+        live_btn.pack(side="top")
+        self._activity_buttons["live_rules"] = live_btn
+
         # Botones de acciones (anclados al fondo).
         for icon, command in [
             (ICON_RULES, self.open_rules_editor),
@@ -186,6 +196,7 @@ class EditorPage(tk.Frame):
             btn.pack(side="bottom")
 
         self._activity_buttons[self._sidebar_view].set_selected(True)
+        self._activity_buttons["live_rules"].set_selected(self._live_rules_visible)
 
     def _build_sidebar(self, master):
         self.sidebar = tk.Frame(master, bg=COLORS["panel_bg"], width=240)
@@ -295,6 +306,21 @@ class EditorPage(tk.Frame):
         self.code_editor.bind("<KeyRelease>", self.on_caret_move)
         self.code_editor.bind("<ButtonRelease-1>", self.on_caret_move)
         self.code_editor.bind("<MouseWheel>", self.sync_line_numbers_from_editor)
+
+        # ── Panel inferior: editor en vivo de reglas ReglaL ─────────────────
+        # Altura fija (~230px) y grid_propagate(False) para que no se estire
+        # con el contenido del Text interno. Usa sticky="ew" para que el ancho
+        # siga al área del editor pero el alto se mantenga.
+        self.live_rules_panel = LiveRulesPanel(
+            area,
+            on_apply=self._on_live_rules_apply,
+            on_toggle=self.toggle_live_rules,
+        )
+        self.live_rules_panel.configure(height=230)
+        self.live_rules_panel.grid_propagate(False)
+        self.live_rules_panel.grid(row=3, column=0, sticky="ew")
+        # Fila 2 (editor) absorbe el espacio extra; fila 3 mantiene su altura.
+        area.grid_rowconfigure(3, weight=0)
 
     # ----------------------------------------------------------------------------
     # Status bar (azul VS Code)
@@ -748,6 +774,10 @@ class EditorPage(tk.Frame):
         self.render_file_list()
         self._set_status_main(f"{current.name} guardado", state="ok")
         self.analyze_current_file()
+        # Si se guardó reglas.rgl desde el editor principal, refleja el cambio
+        # también en el panel inferior de reglas en vivo.
+        if current.language == "reglal" or current.name == CUSTOM_RULES_FILE:
+            self._refresh_live_rules_panel()
 
     def export_current_summary(self):
         current = self.current_file()
@@ -816,6 +846,37 @@ class EditorPage(tk.Frame):
             self._loading_file = False
         self._set_status_main("Reglas actualizadas", state="ok")
         self.analyze_current_file()
+        # Mantiene el panel inferior de reglas en vivo sincronizado.
+        # set_content es no-op si el texto coincide con el ya cargado.
+        self._refresh_live_rules_panel()
+
+    # ============================================================================
+    # Live rules panel — toggle, sync y callback de apply
+    # ============================================================================
+
+    def _on_live_rules_apply(self, text: str):
+        """Callback del LiveRulesPanel cuando el usuario produce reglas válidas.
+
+        Persiste el texto vía ``apply_rules_changes`` (mismo camino que el
+        diálogo de reglas), lo que dispara reanálisis y guardado en disco.
+        """
+        self.apply_rules_changes(text)
+
+    def _refresh_live_rules_panel(self):
+        """Recarga el panel inferior con el contenido vigente de reglas.rgl."""
+        if not hasattr(self, "live_rules_panel"):
+            return
+        self.live_rules_panel.set_content(self.get_custom_rules_text())
+
+    def toggle_live_rules(self):
+        """Muestra u oculta el panel inferior de reglas en vivo."""
+        self._live_rules_visible = not self._live_rules_visible
+        if self._live_rules_visible:
+            self.live_rules_panel.grid()
+        else:
+            self.live_rules_panel.grid_remove()
+        if "live_rules" in self._activity_buttons:
+            self._activity_buttons["live_rules"].set_selected(self._live_rules_visible)
 
     # ============================================================================
     # Status bar helpers
