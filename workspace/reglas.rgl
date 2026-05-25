@@ -1,9 +1,9 @@
 // Reglas personalizadas del proyecto
-regla no-alert {
-  en: javascript, typescript
+regla Camel-case2 {
+  en: java
   severidad: info
   patron: /\balert\s*\(/g
-  mensaje: "Evita alert(); interrumpe la experiencia del usuario."
+  mensaje: "Inicializacion de variables incorrecta"
 }
 
 regla no-pass {
@@ -11,4 +11,18 @@ regla no-pass {
   severidad: info
   patron: /^\s*pass\s*$/gm
   mensaje: "Revisa si pass puede reemplazarse por una implementación real."
+}
+
+regla camelCase {
+  en: java
+  severidad: info
+  patron: /TODO/g
+  mensaje: "Los nombres de variables y funciones en java deben de seguir la convencion de nombres camelCase."
+}
+
+regla PascalCase {
+  en: java
+  severidad: warning
+  patron: /TODO/g
+  mensaje: "Los nombres de clases en java siguen la convencion de PascalCase."
 }

@@ -1,1 +1,1 @@
-hola_mundo = 5
+print("Puto el que lea")

@@ -4,7 +4,7 @@
       "id": "main.js",
       "name": "main.js",
       "language": "javascript",
-      "content": "// TODO: revisar nombres y seguridad\nvar total = 0;\nfunction foo(usuario) {\n  console.log(\"debug\");\n  if (usuario == null) {\n    eval(\"total = total + 1\");\n  }\n  return total;\n}\n"
+      "content": "console.log(\"Hola\");\n"
     },
     {
       "id": "app.py",
@@ -34,7 +34,55 @@
       "id": "reglas.rgl",
       "name": "reglas.rgl",
       "language": "reglal",
-      "content": "// Reglas personalizadas del proyecto\nregla no-alert {\n  en: javascript, typescript\n  severidad: info\n  patron: /\\balert\\s*\\(/g\n  mensaje: \"Evita alert(); interrumpe la experiencia del usuario.\"\n}\n\nregla no-pass {\n  en: python\n  severidad: info\n  patron: /^\\s*pass\\s*$/gm\n  mensaje: \"Revisa si pass puede reemplazarse por una implementación real.\"\n}\n"
+      "content": "// Reglas personalizadas del proyecto\nregla Camel-case2 {\n  en: java\n  severidad: info\n  patron: /\\balert\\s*\\(/g\n  mensaje: \"Inicializacion de variables incorrecta\"\n}\n\nregla no-pass {\n  en: python\n  severidad: info\n  patron: /^\\s*pass\\s*$/gm\n  mensaje: \"Revisa si pass puede reemplazarse por una implementación real.\"\n}\n\nregla camelCase {\n  en: java\n  severidad: info\n  patron: /TODO/g\n  mensaje: \"Los nombres de variables y funciones en java deben de seguir la convencion de nombres camelCase.\"\n}\n\nregla PascalCase {\n  en: java\n  severidad: warning\n  patron: /TODO/g\n  mensaje: \"Los nombres de clases en java siguen la convencion de PascalCase.\"\n}\n"
+    },
+    {
+      "id": "main.py",
+      "name": "main.py",
+      "language": "python",
+      "content": "print(\"Puto el que lea\")"
+    },
+    {
+      "id": "main.java",
+      "name": "main.java",
+      "language": "java",
+      "content": "public class main {\n\n\tpublic static void main(String[] args) {\n\tfor(int i = 0; i < 10; i++) {\n\t\tif(i < 5) {\n\t\t\tcontinue;\n\t\t}\n\t\tSystem.out.println(\"Hola\");\n\t}\n\t\t\n\t}\n\n}\n"
+    },
+    {
+      "id": "prueba.java",
+      "name": "prueba.java",
+      "language": "java",
+      "content": "public class NuevoArchivo {\n    public static void main(String[] args) {\n\t\tint num = 5;\n\t\tint residuo = num % 2;\n\n\t\tif (residuo == 0){\n\t\t\tSystem.out.println(\"Es par\");\n\t\t} else {\n\t\t\tSystem.out.println(\"Es impar\");\n\t\t}\n    }\n}\n"
+    },
+    {
+      "id": "hola.java",
+      "name": "hola.java",
+      "language": "java",
+      "content": "public class NuevoArchivo {\n    public static void main(String[] args) {\n\n\t\tint a = 20;\n\n\t\tif(a % 2 == 0){\n\t\t\tSystem.out.println(\"Numero par\");\n    \t} else{\n\t\t\tSystem.out.println(\"Numero impar\");\n\t\t}\n\t}\n}\n"
+    },
+    {
+      "id": "imparPar.java",
+      "name": "imparPar.java",
+      "language": "java",
+      "content": "public class ImparPar {\n    public static void main(String[] args) {\n    }\n}\n"
+    },
+    {
+      "id": "ImparPar.java",
+      "name": "ImparPar.java",
+      "language": "java",
+      "content": "public class ImparPar {\n    public static void main(String[] args) {\n        int numero = 5;\n        \n        if (numero % 2 == 0) {\n            System.out.println(\"El numero \" + numero + \" es PAR.\");\n        } else {\n            System.out.println(\"El numero \" + numero + \" es IMPAR.\");\n        }\n    }\n}\n"
+    },
+    {
+      "id": "ParImpar.java",
+      "name": "ParImpar.java",
+      "language": "java",
+      "content": "public class ParImpar {\n#TODO\n    public static void main(String[] args) {\n\t\tint num = 6;\n\n\t\tif(num % 2 == 0) {\n\t\t\tSystem.out.println(\"Es numero par.\");\n\t\t} else {\n\t\t\tSystem.out.println(\"Es numero impar.\");\n\t\t}\n    }\n}\n"
+    },
+    {
+      "id": "NunerosParesImpares.java",
+      "name": "NunerosParesImpares.java",
+      "language": "java",
+      "content": "public class NunerosParesImpares {\n\t#TODO\n    public static void main(String[] args) {\n\t\tint numero = 6;\n\n\t\tif(numero % 2 == 0) {\n\t\t\tSystem.out.println(\"Es numero par.\");\n\t\t} else {\n\t\t\tSystem.out.println(\"Es numero impar.\");\n\t\t}\n    }\n}\n"
     }
   ],
   "settings": {

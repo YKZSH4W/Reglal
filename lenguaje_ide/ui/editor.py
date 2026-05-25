@@ -1,6 +1,10 @@
 """Editor principal estilo VS Code: activity bar, tabs, panel de problemas y status bar."""
 from __future__ import annotations
 
+import os
+import subprocess
+import tempfile
+import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -82,6 +86,8 @@ class EditorPage(tk.Frame):
         self._sidebar_view = "files"   # "files" | "problems" — qué muestra la sidebar
         self._sidebar_visible = True
         self._live_rules_visible = True   # panel inferior de reglas en vivo
+        self._console_visible = False     # consola de ejecución
+        self._run_process: subprocess.Popen | None = None
         self._activity_buttons: dict[str, IconButton] = {}
         self._tab_widgets: dict[str, EditorTab] = {}
         self._file_row_widgets: dict[str, tk.Widget] = {}
@@ -145,7 +151,7 @@ class EditorPage(tk.Frame):
         # Acciones a la derecha — botones planos estilo menú.
         actions = tk.Frame(bar, bg=COLORS["title_bg"])
         actions.pack(side="right", padx=8)
-        GhostButton(actions, f"{ICON_RUN}  Ejecutar", command=self.analyze_current_file,
+        GhostButton(actions, f"{ICON_RUN}  Ejecutar", command=self.run_current_file,
                     parent_bg=COLORS["title_bg"]).pack(side="left", padx=2, pady=4)
         GhostButton(actions, f"{ICON_SAVE}  Guardar", command=self.save_current_file,
                     parent_bg=COLORS["title_bg"]).pack(side="left", padx=2, pady=4)
@@ -323,8 +329,263 @@ class EditorPage(tk.Frame):
         self.live_rules_panel.configure(height=230)
         self.live_rules_panel.grid_propagate(False)
         self.live_rules_panel.grid(row=3, column=0, sticky="ew")
-        # Fila 2 (editor) absorbe el espacio extra; fila 3 mantiene su altura.
+        # Fila 2 (editor) absorbe el espacio extra; filas 3 y 4 mantienen su altura.
         area.grid_rowconfigure(3, weight=0)
+        area.grid_rowconfigure(4, weight=0)
+
+        self._build_console_panel(area)
+
+    # ----------------------------------------------------------------------------
+    # Panel de consola de ejecución
+    # ----------------------------------------------------------------------------
+
+    def _build_console_panel(self, area):
+        self.console_panel = tk.Frame(area, bg=COLORS["panel_bg"])
+        self.console_panel.configure(height=220)
+        self.console_panel.grid_propagate(False)
+        self.console_panel.grid(row=4, column=0, sticky="ew")
+        self.console_panel.grid_remove()
+
+        # Cabecera
+        header = tk.Frame(self.console_panel, bg=COLORS["activity_bg"], height=28)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+
+        tk.Label(
+            header, text=f"{ICON_RUN} Consola",
+            bg=COLORS["activity_bg"], fg=COLORS["text_strong"], font=UI_BOLD_SMALL, padx=10,
+        ).pack(side="left", pady=4)
+
+        self._console_title = tk.Label(
+            header, text="", bg=COLORS["activity_bg"], fg=COLORS["text_muted"], font=UI_TINY,
+        )
+        self._console_title.pack(side="left")
+
+        self._console_kill_btn = tk.Label(
+            header, text="■ Detener", bg=COLORS["activity_bg"],
+            fg=COLORS["warn"], font=UI_TINY, padx=8, cursor="hand2",
+        )
+        self._console_kill_btn.pack(side="right", pady=4, padx=4)
+        self._console_kill_btn.bind("<Button-1>", lambda _e: self._kill_process())
+        self._console_kill_btn.bind("<Enter>", lambda _e: self._console_kill_btn.configure(fg=COLORS["text_strong"]))
+        self._console_kill_btn.bind("<Leave>", lambda _e: self._console_kill_btn.configure(fg=COLORS["warn"]))
+
+        close_lbl = tk.Label(
+            header, text=ICON_CLOSE, bg=COLORS["activity_bg"],
+            fg=COLORS["text_muted"], font=UI_SMALL, padx=10, cursor="hand2",
+        )
+        close_lbl.pack(side="right", pady=4)
+        close_lbl.bind("<Button-1>", lambda _e: self.hide_console())
+        close_lbl.bind("<Enter>", lambda _e: close_lbl.configure(fg=COLORS["text_strong"]))
+        close_lbl.bind("<Leave>", lambda _e: close_lbl.configure(fg=COLORS["text_muted"]))
+
+        # Área de texto
+        body = tk.Frame(self.console_panel, bg="#0c0c0c")
+        body.pack(fill="both", expand=True)
+
+        self.console_text = tk.Text(
+            body, bg="#0c0c0c", fg="#cccccc", insertbackground="#cccccc",
+            font=CODE_FONT, padx=12, pady=8, bd=0, highlightthickness=0,
+            state="disabled", wrap="word",
+        )
+        self.console_text.pack(side="left", fill="both", expand=True)
+
+        _csb = tk.Scrollbar(body, orient="vertical", command=self.console_text.yview)
+        _csb.pack(side="right", fill="y")
+        self.console_text.configure(yscrollcommand=_csb.set)
+
+        self.console_text.tag_configure("error", foreground="#f14c4c")
+        self.console_text.tag_configure("success", foreground="#73c991")
+        self.console_text.tag_configure("info", foreground="#858585")
+        self.console_text.tag_configure("cmd", foreground="#569cd6")
+
+    def show_console(self):
+        self._console_visible = True
+        self.console_panel.grid()
+
+    def hide_console(self):
+        self._kill_process()
+        self._console_visible = False
+        self.console_panel.grid_remove()
+
+    def _console_write(self, text: str, tag: str | None = None):
+        self.console_text.configure(state="normal")
+        if tag:
+            self.console_text.insert("end", text, tag)
+        else:
+            self.console_text.insert("end", text)
+        self.console_text.configure(state="disabled")
+        self.console_text.see("end")
+
+    def _console_clear(self):
+        self.console_text.configure(state="normal")
+        self.console_text.delete("1.0", "end")
+        self.console_text.configure(state="disabled")
+
+    def _kill_process(self):
+        if self._run_process and self._run_process.poll() is None:
+            try:
+                self._run_process.terminate()
+            except Exception:
+                pass
+
+    # ----------------------------------------------------------------------------
+    # Ejecución de código
+    # ----------------------------------------------------------------------------
+
+    _SUPPORTED_LANGS = {"python", "javascript", "java"}
+
+    def run_current_file(self):
+        current = self.current_file()
+        lang = current.language
+
+        self.show_console()
+        self._console_clear()
+        self._console_title.configure(text=f"  ·  {current.name}")
+
+        if lang not in self._SUPPORTED_LANGS:
+            self._console_write(
+                f"No se puede ejecutar directamente el lenguaje: {lang}\n"
+                "Se soporta Python, JavaScript (Node.js) y Java (JDK).\n",
+                "info",
+            )
+            return
+
+        self._set_status_main(f"Ejecutando {current.name}…", state="warn")
+
+        if lang == "java":
+            threading.Thread(target=self._run_java, args=(current,), daemon=True).start()
+        else:
+            interp = ["python"] if lang == "python" else ["node"]
+            ext = ".py" if lang == "python" else ".js"
+            threading.Thread(
+                target=self._run_interpreted,
+                args=(current, interp, ext),
+                daemon=True,
+            ).start()
+
+    def _popen_kwargs(self) -> dict:
+        kw: dict = {}
+        if os.name == "nt":
+            kw["creationflags"] = subprocess.CREATE_NO_WINDOW
+        return kw
+
+    def _stream_proc(self, proc: subprocess.Popen, file_name: str):
+        """Lee stdout+stderr del proceso y los escribe en la consola. Bloquea hasta que termina."""
+        self._run_process = proc
+        for line in proc.stdout:
+            self.after(0, lambda l=line: self._console_write(l))
+        proc.wait()
+        code = proc.returncode
+        if code == 0:
+            self.after(0, lambda: self._console_write(
+                f"\nProceso finalizado con código {code}\n", "success"))
+            self.after(0, lambda: self._set_status_main(
+                f"{file_name} terminó correctamente", state="ok"))
+        else:
+            self.after(0, lambda: self._console_write(
+                f"\nProceso finalizado con código {code}\n", "error"))
+            self.after(0, lambda: self._set_status_main(
+                f"{file_name} terminó con error (código {code})", state="error"))
+
+    def _run_interpreted(self, current, interp: list[str], ext: str):
+        tmp = tempfile.NamedTemporaryFile(mode="w", suffix=ext, delete=False, encoding="utf-8")
+        try:
+            tmp.write(current.content)
+            tmp_path = tmp.name
+        finally:
+            tmp.close()
+
+        cmd = interp + [tmp_path]
+        self.after(0, lambda: self._console_write(f"$ {' '.join(cmd)}\n\n", "cmd"))
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="replace",
+                **self._popen_kwargs(),
+            )
+            self._stream_proc(proc, current.name)
+        except FileNotFoundError:
+            self.after(0, lambda: self._console_write(
+                f"Error: '{interp[0]}' no encontrado. "
+                "Verifica que esté instalado y en el PATH.\n", "error"))
+            self.after(0, lambda: self._set_status_main("Intérprete no encontrado", state="error"))
+        finally:
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
+
+    def _run_java(self, current):
+        import re
+        import shutil
+
+        # Extrae el nombre de la clase pública (o la primera clase declarada).
+        match = re.search(r'\bpublic\s+class\s+(\w+)', current.content)
+        if not match:
+            match = re.search(r'\bclass\s+(\w+)', current.content)
+        if not match:
+            self.after(0, lambda: self._console_write(
+                "Error: no se encontró ninguna declaración 'class' en el código.\n", "error"))
+            self.after(0, lambda: self._set_status_main("Java: clase no encontrada", state="error"))
+            return
+
+        class_name = match.group(1)
+        tmp_dir = tempfile.mkdtemp()
+        java_file = os.path.join(tmp_dir, f"{class_name}.java")
+
+        try:
+            with open(java_file, "w", encoding="utf-8") as f:
+                f.write(current.content)
+
+            # Compilación
+            compile_cmd = ["javac", java_file]
+            self.after(0, lambda: self._console_write(f"$ {' '.join(compile_cmd)}\n", "cmd"))
+            try:
+                compile_proc = subprocess.Popen(
+                    compile_cmd,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    text=True, encoding="utf-8", errors="replace",
+                    **self._popen_kwargs(),
+                )
+            except FileNotFoundError:
+                self.after(0, lambda: self._console_write(
+                    "Error: 'javac' no encontrado. Verifica que el JDK esté instalado y en el PATH.\n", "error"))
+                self.after(0, lambda: self._set_status_main("Java: JDK no encontrado", state="error"))
+                return
+
+            compile_out, _ = compile_proc.communicate()
+            if compile_out:
+                # Limpia la ruta del temp dir para que los errores se lean mejor
+                clean_out = compile_out.replace(tmp_dir + os.sep, "")
+                self.after(0, lambda o=clean_out: self._console_write(o, "error"))
+
+            if compile_proc.returncode != 0:
+                self.after(0, lambda: self._console_write(
+                    "\nCompilación fallida.\n", "error"))
+                self.after(0, lambda: self._set_status_main("Java: error de compilación", state="error"))
+                return
+
+            self.after(0, lambda: self._console_write("Compilación exitosa.\n\n", "success"))
+
+            # Ejecución
+            run_cmd = ["java", "-cp", tmp_dir, class_name]
+            self.after(0, lambda: self._console_write(f"$ {' '.join(run_cmd)}\n\n", "cmd"))
+            try:
+                run_proc = subprocess.Popen(
+                    run_cmd,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    text=True, encoding="utf-8", errors="replace",
+                    **self._popen_kwargs(),
+                )
+                self._stream_proc(run_proc, current.name)
+            except FileNotFoundError:
+                self.after(0, lambda: self._console_write(
+                    "Error: 'java' no encontrado en el PATH.\n", "error"))
+                self.after(0, lambda: self._set_status_main("Java: JRE no encontrado", state="error"))
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
     # ----------------------------------------------------------------------------
     # Status bar (azul VS Code)

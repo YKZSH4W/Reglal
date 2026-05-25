@@ -29,7 +29,43 @@ def pill(master, text: str, fg: str | None = None, bg: str | None = None, border
 # Frame con scroll vertical (heredado del código anterior)
 # ----------------------------------------------------------------------------
 
+def _dispatch_mousewheel(event):
+    """Handler global de rueda: enruta al VerticalScrolledFrame bajo el cursor.
+
+    ``bind_all`` se asocia al bindtag "all", de modo que sólo puede haber UN
+    callback registrado a la vez. Antes, cada instancia de
+    ``VerticalScrolledFrame`` reinstalaba su propio handler en ``__init__`` y
+    sobrescribía a las anteriores. Cuando se cerraba un diálogo, el callback
+    quedaba apuntando a un canvas ya destruido y la rueda dejaba de funcionar
+    sobre el panel de problemas, el explorador, etc.
+
+    Esta función se registra UNA sola vez (gobernado por la bandera
+    ``VerticalScrolledFrame._global_wheel_installed``). En cada evento sube por
+    la cadena de ``master`` hasta encontrar un ``VerticalScrolledFrame`` y
+    delega el scroll a ese canvas en concreto.
+    """
+    try:
+        widget = event.widget.winfo_containing(event.x_root, event.y_root)
+    except (tk.TclError, AttributeError):
+        widget = None
+    # Fallback: si winfo_containing no encuentra nada (cursor fuera del
+    # display, headless tests, etc.) usamos directamente event.widget.
+    if widget is None:
+        widget = event.widget
+    while widget is not None:
+        if isinstance(widget, VerticalScrolledFrame):
+            try:
+                widget.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+            except tk.TclError:
+                pass  # canvas destruido entre eventos; ignorar
+            return
+        widget = getattr(widget, "master", None)
+
+
 class VerticalScrolledFrame(tk.Frame):
+    # Bandera de clase: la instalación del dispatcher global es idempotente.
+    _global_wheel_installed = False
+
     def __init__(self, master, bg: str, **kwargs):
         super().__init__(master, bg=bg, **kwargs)
         self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
@@ -43,14 +79,13 @@ class VerticalScrolledFrame(tk.Frame):
         self.canvas.pack(side="left", fill="both", expand=True)
         self.scrollbar.pack(side="right", fill="y")
         self.canvas.bind("<Configure>", self._resize_inner)
-        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        # Instala el dispatcher global UNA vez en todo el intérprete Tk.
+        if not VerticalScrolledFrame._global_wheel_installed:
+            VerticalScrolledFrame._global_wheel_installed = True
+            self.bind_all("<MouseWheel>", _dispatch_mousewheel)
 
     def _resize_inner(self, event):
         self.canvas.itemconfigure(self.window_id, width=event.width)
-
-    def _on_mousewheel(self, event):
-        if self.winfo_ismapped():
-            self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
 
     def scroll_to_top(self):
         self.canvas.yview_moveto(0)

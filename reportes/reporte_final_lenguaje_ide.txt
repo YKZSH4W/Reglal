@@ -1,0 +1,135 @@
+REPORTE FINAL · LENGUAJE IDE
+========================================================================
+
+Errores:  3
+Warnings: 22
+Info:     67
+
+Top de reglas recurrentes
+------------------------------------------------------------------------
+ 36 · tabs · Usa 4 espacios en lugar de tabuladores.
+ 13 · system-out · Sustituye la depuración directa por un logger o pruebas.
+  9 · commented-functions · Agrega un comentario breve o docstring antes de la función.
+  6 · string-comparison · Usa equals() para comparar cadenas en Java.
+  2 · PascalCase · Corrige primero esta incidencia.
+  2 · typescript-any · Declara tipos específicos o usa unknown.
+  2 · camelCase · Corrige primero esta incidencia.
+  2 · todo · Resuelve el pendiente o documenta cuándo se atenderá.
+  2 · no-print-debug · Corrige primero esta incidencia.
+  2 · no-console · Usa logging controlado o elimina la salida temporal.
+
+Archivos con más incidencias
+------------------------------------------------------------------------
+ 13 · NunerosParesImpares.java
+ 12 · ParImpar.java
+ 11 · hola.java
+ 11 · prueba.java
+ 11 · main.java
+  8 · app.ts
+  6 · app.py
+  6 · Example.java
+  5 · main.cpp
+  4 · ImparPar.java
+
+Hallazgos de estructura del proyecto
+------------------------------------------------------------------------
+[INFO] No se detectó README.md en el proyecto.
+Sugerencia: Incluye un README con objetivo, ejecución y estructura.
+[WARNING] No se detectaron archivos de prueba (test_*.py, *_test.py, *.test.js, *Test.java, etc.).
+Sugerencia: Agrega al menos un archivo de pruebas para validar comportamiento.
+
+Plan de mejora recomendado
+------------------------------------------------------------------------
+1. tabs (36 apariciones)
+   Usa 4 espacios en lugar de tabuladores.
+2. system-out (13 apariciones)
+   Sustituye la depuración directa por un logger o pruebas.
+3. commented-functions (9 apariciones)
+   Agrega un comentario breve o docstring antes de la función.
+4. string-comparison (6 apariciones)
+   Usa equals() para comparar cadenas en Java.
+5. PascalCase (2 apariciones)
+   Corrige primero esta incidencia recurrente.
+
+Detalle breve de incidencias
+------------------------------------------------------------------------
+[app.py] ERROR L7:C16 · no-eval-py
+  Nunca uses eval() en Python.
+[app.ts] ERROR L5:C5 · no-eval-js
+  Nunca uses eval(); es un riesgo de seguridad.
+[main.cpp] ERROR L6:C5 · no-gets
+  gets() es inseguro y está obsoleto.
+[Example.java] WARNING L2:C5 · public-field
+  Evita exponer atributos mutables como public.
+[Example.java] WARNING L7:C15 · string-comparison
+  Revisa el uso de ==; para String suele preferirse equals().
+[Example.java] WARNING L12:C11 · catch-exception
+  Capturar Exception de forma genérica oculta errores específicos.
+[ImparPar.java] WARNING L5:C24 · string-comparison
+  Revisa el uso de ==; para String suele preferirse equals().
+[NunerosParesImpares.java] WARNING L2:C3 · PascalCase
+  Los nombres de clases en java siguen la convencion de PascalCase.
+[NunerosParesImpares.java] WARNING L6:C17 · string-comparison
+  Revisa el uso de ==; para String suele preferirse equals().
+[ParImpar.java] WARNING L2:C2 · PascalCase
+  Los nombres de clases en java siguen la convencion de PascalCase.
+[ParImpar.java] WARNING L6:C14 · string-comparison
+  Revisa el uso de ==; para String suele preferirse equals().
+[Proyecto] WARNING L1:C1 · missing-tests
+  No se detectaron archivos de prueba (test_*.py, *_test.py, *.test.js, *Test.java, etc.).
+[app.py] WARNING L1:C1 · wildcard-import
+  Evita wildcard import; reduce claridad y puede contaminar el espacio de nombres.
+[app.py] WARNING L2:C1 · global-state
+  El uso de global aumenta el acoplamiento del programa.
+[app.py] WARNING L8:C5 · bare-except
+  Evita usar except: sin especificar la excepción.
+[app.ts] WARNING L1:C1 · no-var
+  Evita usar var. Usa let o const.
+[app.ts] WARNING L1:C10 · typescript-any
+  Evita any; pierde seguridad de tipos.
+[app.ts] WARNING L2:C10 · descriptive-names
+  Usa nombres más descriptivos para variables o funciones.
+[app.ts] WARNING L2:C18 · typescript-any
+  Evita any; pierde seguridad de tipos.
+[app.ts] WARNING L4:C14 · eqeqeq
+  Usa === o !== para comparaciones estrictas.
+[hola.java] WARNING L6:C12 · string-comparison
+  Revisa el uso de ==; para String suele preferirse equals().
+[main.cpp] WARNING L2:C1 · using-namespace-std
+  Evita using namespace std en código mantenible.
+[main.cpp] WARNING L7:C18 · raw-new
+  Considera smart pointers o RAII en lugar de new/delete manual.
+[main.cpp] WARNING L8:C5 · goto
+  Evita goto; dificulta el flujo y el mantenimiento del programa.
+[prueba.java] WARNING L6:C15 · string-comparison
+  Revisa el uso de ==; para String suele preferirse equals().
+[Example.java] INFO L4:C1 · commented-functions
+  La función no tiene comentario o documentación mínima visible.
+[Example.java] INFO L5:C9 · system-out
+  System.out.println suele indicar depuración temporal.
+[Example.java] INFO L8:C13 · system-out
+  System.out.println suele indicar depuración temporal.
+[ImparPar.java] INFO L2:C1 · commented-functions
+  La función no tiene comentario o documentación mínima visible.
+[ImparPar.java] INFO L6:C13 · system-out
+  System.out.println suele indicar depuración temporal.
+[ImparPar.java] INFO L8:C13 · system-out
+  System.out.println suele indicar depuración temporal.
+[NunerosParesImpares.java] INFO L2:C1 · tabs
+  Evita tabulaciones duras; usa espacios para una indentación consistente.
+[NunerosParesImpares.java] INFO L2:C3 · camelCase
+  Los nombres de variables y funciones en java deben de seguir la convencion de nombres camelCase.
+[NunerosParesImpares.java] INFO L2:C3 · todo
+  Existe un TODO/FIXME pendiente en esta línea.
+[NunerosParesImpares.java] INFO L4:C1 · tabs
+  Evita tabulaciones duras; usa espacios para una indentación consistente.
+[NunerosParesImpares.java] INFO L6:C1 · tabs
+  Evita tabulaciones duras; usa espacios para una indentación consistente.
+[NunerosParesImpares.java] INFO L7:C1 · tabs
+  Evita tabulaciones duras; usa espacios para una indentación consistente.
+[NunerosParesImpares.java] INFO L7:C4 · system-out
+  System.out.println suele indicar depuración temporal.
+[NunerosParesImpares.java] INFO L8:C1 · tabs
+  Evita tabulaciones duras; usa espacios para una indentación consistente.
+[NunerosParesImpares.java] INFO L9:C1 · tabs
+  Evita tabulaciones duras; usa espacios para una indentación consistente.
